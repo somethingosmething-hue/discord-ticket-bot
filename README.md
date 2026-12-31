@@ -8,7 +8,7 @@ A Discord support-ticket bot using **Components V2** (`flags: 32768`): a four-ca
 - **Modals**:
   - General Support: issue description (required, with the subheading "Please include all possible details for full assistance.") + associated usernames (optional).
   - Role Support: static proof notice + four optional checkbox groups covering Roblox Affiliations, Roblox Visits, Industry & Recognition, and Community & Private roles.
-  - Reports: report-type dropdown + three optional long-answer fields (user, community, other); the "something else" field is prefilled with `I'm too cool for this server...`.
+  - Reports: report-type dropdown + three optional long-answer fields (user, community, other); the "something else" field shows `I'm too cool for this server...` as placeholder text.
   - Appeals: punishment, why it was received, why it should be revoked (all required).
 - **Ticket channels**: created in the `TICKETS` category, named `<category>-<number>` using persistent per-category counters (`reports-3`, `reports-24`, `appeals-12`, ...). Opening a ticket replies ephemerally with `Your ticket is ready: #channel`.
 - **Ticket message**: pings the opener and staff role, shows a category header, success notice, and a **Ticket Questions** container with the submitted answers. Empty or optional blank answers render as `N/A`.

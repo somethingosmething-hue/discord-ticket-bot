@@ -136,8 +136,8 @@ test('reports modal uses a select and optional long-answer fields', () => {
   assert.equal(modal.components[1].description, 'Include username, platform, and what they did.');
   assert.equal(modal.components[2].description, 'Include name, invite link, and what they did.');
   assert.equal(modal.components[3].description, 'Include what it is and any details.');
-  assert.equal(modal.components[3].component.value, "I'm too cool for this server...");
-  assert.equal(modal.components[3].component.placeholder, undefined);
+  assert.equal(modal.components[3].component.value, undefined);
+  assert.equal(modal.components[3].component.placeholder, "I'm too cool for this server...");
   assert.equal(category.fields[0].title, 'Are you reporting a user, community/guild, or other?');
 });
 

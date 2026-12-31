@@ -126,7 +126,7 @@ const CATEGORIES = [
         key: 'report_other',
         title: 'If you are reporting something else:',
         subtitle: 'Include what it is and any details.',
-        placeholder: "!I'm too cool for this server...",
+        placeholder: "I'm too cool for this server...",
         style: 'long',
         required: false,
       },
