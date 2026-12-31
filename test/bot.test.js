@@ -140,10 +140,11 @@ test('panel select opens the matching modal using the stored random option value
   assert.match(interaction.modal.custom_id, /^tk:modal:appeals:/);
 });
 
-test('stale panel select returns an ephemeral outdated message', async () => {
+test('a registered panel with an unknown option value returns outdated', async () => {
   const store = tempStore();
+  store.registerPanel('select_1_abcd', { aaaaaaa: 'support' });
   const interaction = baseInteraction({
-    customId: 'select_old_wxyz',
+    customId: 'select_1_abcd',
     values: ['missing'],
     isStringSelectMenu: () => true,
   });
@@ -151,6 +152,20 @@ test('stale panel select returns an ephemeral outdated message', async () => {
   assert.equal(interaction.replies.length, 1);
   assert.match(interaction.replies[0].content, /outdated/);
   assert.equal(interaction.replies[0].flags, MessageFlags.Ephemeral);
+});
+
+test('select menus from other bots or panels are ignored even with a select_ prefix', async () => {
+  const store = tempStore();
+  for (const customId of ['select_other_bot_1234', 'other_panel_select']) {
+    const interaction = baseInteraction({
+      customId,
+      values: ['some-value'],
+      isStringSelectMenu: () => true,
+    });
+    await routeInteraction(interaction, store);
+    assert.equal(interaction.replies, undefined);
+    assert.equal(interaction.modal, undefined);
+  }
 });
 
 test('support modal submission opens a numbered ticket channel and confirms ephemerally', async () => {

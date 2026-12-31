@@ -249,7 +249,9 @@ async function routeInteraction(interaction, store) {
   }
 
   if (interaction.isStringSelectMenu()) {
-    if (store.hasPanel(interaction.customId) || interaction.customId.startsWith('select_')) {
+    // Only touch selects that this bot registered; other bots' panels can use
+    // any custom_id prefix (including select_) and must be left alone.
+    if (store.hasPanel(interaction.customId)) {
       return handlePanelSelect(interaction, store);
     }
     return undefined;
