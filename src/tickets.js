@@ -368,7 +368,7 @@ function panelDescription() {
     'Joke or unserious tickets may be deleted without warning.',
     '',
     `${config.emojis.support} **General Support**: Get help with or ask questions.`,
-    `${config.emojis.partnership} **Role Support**: Apply to receive role(s) from <#${config.dashboardChannelId}>.`,
+    `${config.emojis.roles} **Role Support**: Apply to receive role(s) from <#${config.dashboardChannelId}>.`,
     '',
     `${config.emojis.report} **Reports**: Report bugs, users, or issues.`,
     `${config.emojis.appeal} **Appeals**: Appeal a punishment given to you.`,

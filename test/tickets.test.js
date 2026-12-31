@@ -37,9 +37,9 @@ test('panel container has the expected header and description emojis', () => {
   assert.equal(textDisplays[0].content, '## <a:mailnoti:1588007604037222482> Support Center');
   const body = textDisplays[1].content;
   assert.match(body, /<:support:1587999970542223360> \*\*General Support\*\*: Get help with or ask questions\./);
-  assert.match(body, /<:partnership:1585052249170645022> \*\*Role Support\*\*: Apply to receive role\(s\) from <#1587978266311004180>\./);
-  assert.match(body, /<:report:1585052296734183515> \*\*Reports\*\*: Report bugs, users, or issues\./);
-  assert.match(body, /<:appeal:1585052281768906957> \*\*Appeals\*\*: Appeal a punishment given to you\./);
+  assert.match(body, /<:roles:1588000076645666997> \*\*Role Support\*\*: Apply to receive role\(s\) from <#1587978266311004180>\./);
+  assert.match(body, /<:report:1587999996060369089> \*\*Reports\*\*: Report bugs, users, or issues\./);
+  assert.match(body, /<:appeal:1588000046979481662> \*\*Appeals\*\*: Appeal a punishment given to you\./);
   assert.match(body, /Joke or unserious tickets may be deleted without warning\./);
 });
 

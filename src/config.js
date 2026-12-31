@@ -28,9 +28,9 @@ const config = {
     candles: '<a:candleswhite:1588020414758522920>',
     greenCheck: '<:greencheck:1588022334827008010>',
     support: '<:support:1587999970542223360>',
-    partnership: '<:partnership:1585052249170645022>',
-    report: '<:report:1585052296734183515>',
-    appeal: '<:appeal:1585052281768906957>',
+    roles: '<:roles:1588000076645666997>',
+    report: '<:report:1587999996060369089>',
+    appeal: '<:appeal:1588000046979481662>',
   },
 };
 
