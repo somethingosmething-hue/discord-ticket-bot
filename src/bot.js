@@ -39,6 +39,13 @@ function isStaffMember(interaction) {
   return false;
 }
 
+const UNKNOWN_INTERACTION = 10062;
+const ALREADY_ACKNOWLEDGED = 40060;
+
+function isAlreadyHandledError(err) {
+  return err?.code === UNKNOWN_INTERACTION || err?.code === ALREADY_ACKNOWLEDGED;
+}
+
 async function safeReply(interaction, content) {
   if (!interaction || interaction.isAutocomplete?.()) return;
   try {
@@ -50,6 +57,7 @@ async function safeReply(interaction, content) {
       await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     }
   } catch (err) {
+    if (isAlreadyHandledError(err)) return;
     logger.warn(`Failed to send interaction response: ${err.message}`);
   }
 }
@@ -305,13 +313,28 @@ function attachHandlers(client, store) {
     client.__idleScheduler = scheduler;
   });
 
+  const inFlightInteractions = new Set();
   client.on(Events.InteractionCreate, async (interaction) => {
+    const interactionId = interaction.id;
+    if (interactionId && inFlightInteractions.has(interactionId)) return;
+    if (interactionId) inFlightInteractions.add(interactionId);
+
     try {
       await routeInteraction(interaction, store);
     } catch (err) {
+      if (isAlreadyHandledError(err)) {
+        // Another process using the same bot token already answered this
+        // interaction (common when a host leaves an old instance running).
+        logger.warn(
+          `Interaction ${interactionId ?? ''} was already acknowledged elsewhere (code ${err.code}); check for a duplicate bot instance.`,
+        );
+        return;
+      }
       const context = interaction.customId ?? interaction.commandName ?? 'unknown';
       logger.error(`Interaction handler failed (${context}):`, err);
       await safeReply(interaction, 'Something went wrong. Please try again.');
+    } finally {
+      if (interactionId) inFlightInteractions.delete(interactionId);
     }
   });
 
@@ -384,5 +407,6 @@ module.exports = {
   routeInteraction,
   start,
   isStaffMember,
+  isAlreadyHandledError,
   safeReply,
 };

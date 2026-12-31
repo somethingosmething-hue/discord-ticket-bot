@@ -9,8 +9,9 @@ const { EventEmitter } = require('node:events');
 const { Collection, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const config = require('../src/config');
 const ids = require('../src/ids');
+const tickets = require('../src/tickets');
 const { TicketStore } = require('../src/store');
-const { routeInteraction, attachHandlers } = require('../src/bot');
+const { routeInteraction, attachHandlers, isAlreadyHandledError } = require('../src/bot');
 
 function tempStore() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-bot-'));
@@ -398,6 +399,46 @@ test('/claim rejects a non-staff member and /close rejects a non-ticket channel'
   });
   await routeInteraction(notTicket, store);
   assert.equal(notTicket.replies[0].content, 'This channel is not a ticket.');
+});
+
+test('interaction already acknowledged by another process is not answered twice', async () => {
+  const store = tempStore();
+  const client = new EventEmitter();
+  attachHandlers(client, store);
+  const listener = client.listeners('interactionCreate')[0];
+
+  const options = tickets.buildPanel().payload.components[1].components[0].options;
+  const interaction = baseInteraction({
+    id: 'interaction-duplicate',
+    customId: ids.panelSelectCustomId(),
+    values: [options[1].value],
+    isStringSelectMenu: () => true,
+    async showModal() {
+      const err = new Error('Unknown interaction');
+      err.code = 10062;
+      throw err;
+    },
+  });
+
+  const warnings = [];
+  const errors = [];
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  console.error = (...args) => errors.push(args.join(' '));
+  try {
+    await listener(interaction);
+  } finally {
+    console.warn = originalWarn;
+    console.error = originalError;
+  }
+
+  assert.equal(interaction.replies, undefined);
+  assert.equal(errors.length, 0);
+  assert.ok(warnings.some((line) => /duplicate bot instance/.test(line)));
+  assert.equal(isAlreadyHandledError({ code: 10062 }), true);
+  assert.equal(isAlreadyHandledError({ code: 40060 }), true);
+  assert.equal(isAlreadyHandledError({ code: 50035 }), false);
 });
 
 test('deleting a ticket channel removes its stored ticket data', () => {
