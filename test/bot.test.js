@@ -154,6 +154,36 @@ test('a registered panel with an unknown option value returns outdated', async (
   assert.equal(interaction.replies[0].flags, MessageFlags.Ephemeral);
 });
 
+test('a fresh panel still opens every category modal after the store is wiped', async () => {
+  for (const category of ['support', 'roles', 'reports', 'appeals']) {
+    const { buildPanel } = require('../src/tickets');
+    const panel = buildPanel();
+    const select = panel.payload.components[1].components[0];
+    const option = select.options.find((o) => panel.optionValues[o.value] === category);
+    const store = tempStore();
+    const interaction = baseInteraction({
+      customId: select.custom_id,
+      values: [option.value],
+      isStringSelectMenu: () => true,
+    });
+    await routeInteraction(interaction, store);
+    assert.ok(interaction.modal, `${category} modal did not open`);
+    assert.match(interaction.modal.custom_id, new RegExp(`^tk:modal:${category}:`));
+  }
+});
+
+test('new panel IDs with an unrecognized option value return outdated', async () => {
+  const store = tempStore();
+  const interaction = baseInteraction({
+    customId: ids.panelSelectCustomId(),
+    values: ['missing'],
+    isStringSelectMenu: () => true,
+  });
+  await routeInteraction(interaction, store);
+  assert.equal(interaction.replies.length, 1);
+  assert.match(interaction.replies[0].content, /outdated/);
+});
+
 test('select menus from other bots or panels are ignored even with a select_ prefix', async () => {
   const store = tempStore();
   for (const customId of ['select_other_bot_1234', 'other_panel_select']) {

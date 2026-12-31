@@ -96,7 +96,9 @@ async function handleSendPanel(interaction, store) {
 }
 
 async function handlePanelSelect(interaction, store) {
-  const categoryKey = store.resolvePanelOption(interaction.customId, interaction.values[0]);
+  const value = interaction.values?.[0];
+  const storedKey = store.resolvePanelOption(interaction.customId, value);
+  const categoryKey = storedKey ?? ids.parseOptionValue(value);
   const category = categoryKey ? getCategory(categoryKey) : null;
   if (!category) {
     return safeReply(
@@ -249,9 +251,10 @@ async function routeInteraction(interaction, store) {
   }
 
   if (interaction.isStringSelectMenu()) {
-    // Only touch selects that this bot registered; other bots' panels can use
-    // any custom_id prefix (including select_) and must be left alone.
-    if (store.hasPanel(interaction.customId)) {
+    // Only touch our own panels. Registered panels cover older select_* IDs;
+    // the tk:panel prefix recognizes panels from this version even when the
+    // host wiped store.json on redeploy. Other bots' selects stay untouched.
+    if (store.hasPanel(interaction.customId) || ids.isPanelSelectCustomId(interaction.customId)) {
       return handlePanelSelect(interaction, store);
     }
     return undefined;

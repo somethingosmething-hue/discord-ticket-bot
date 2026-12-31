@@ -384,7 +384,7 @@ function buildPanel() {
   const selectCustomId = ids.panelSelectCustomId();
   const optionValues = {};
   const options = CATEGORIES.map((category) => {
-    const value = ids.optionValue();
+    const value = ids.optionValue(category.key);
     optionValues[value] = category.key;
     return {
       label: category.optionLabel,

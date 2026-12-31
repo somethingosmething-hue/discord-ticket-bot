@@ -9,7 +9,7 @@ test('panel payload is Components V2 with randomized values mapped to categories
   const { payload, selectCustomId, optionValues } = tickets.buildPanel();
   assert.equal(payload.flags, 32768);
   assert.deepEqual(payload.allowedMentions, { parse: ['users'] });
-  assert.match(selectCustomId, /^select_\d+_[a-z0-9]{4}$/);
+  assert.match(selectCustomId, /^tk:panel:\d+_[a-z0-9]{4}$/);
 
   const select = payload.components[1].components[0];
   assert.equal(select.type, 3);
@@ -23,8 +23,9 @@ test('panel payload is Components V2 with randomized values mapped to categories
   const mapped = Object.values(optionValues).sort();
   assert.deepEqual(mapped, ['appeals', 'reports', 'roles', 'support']);
   for (const option of select.options) {
-    assert.match(option.value, /^[a-z0-9]{7}$/);
+    assert.match(option.value, /^tk:opt:[a-z]+:[a-z0-9]{7}$/);
     assert.ok(optionValues[option.value]);
+    assert.equal(ids.parseOptionValue(option.value), optionValues[option.value]);
     assert.ok(option.emoji.id);
   }
 });

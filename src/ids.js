@@ -16,11 +16,25 @@ function randomString(length) {
 }
 
 function panelSelectCustomId() {
-  return `select_${Date.now()}_${randomString(4)}`;
+  return `tk:panel:${Date.now()}_${randomString(4)}`;
 }
 
-function optionValue() {
-  return randomString(7);
+function isPanelSelectCustomId(customId) {
+  return /^tk:panel:\d+_[a-z0-9]{4}$/.test(String(customId ?? ''));
+}
+
+// The category key is carried in the value as a fallback so an already-posted
+// panel keeps working even if the host wipes data/store.json on redeploy.
+function optionValue(categoryKey) {
+  if (typeof categoryKey !== 'string' || !/^[a-z]+$/.test(categoryKey)) {
+    throw new TypeError('categoryKey must be lowercase letters');
+  }
+  return `tk:opt:${categoryKey}:${randomString(7)}`;
+}
+
+function parseOptionValue(value) {
+  const match = /^tk:opt:([a-z]+):[a-z0-9]{7}$/.exec(String(value ?? ''));
+  return match ? match[1] : null;
 }
 
 function claimCustomId() {
@@ -64,7 +78,9 @@ function isOutcomeFieldCustomId(customId) {
 module.exports = {
   randomString,
   panelSelectCustomId,
+  isPanelSelectCustomId,
   optionValue,
+  parseOptionValue,
   claimCustomId,
   closeCustomId,
   ticketModalCustomId,
