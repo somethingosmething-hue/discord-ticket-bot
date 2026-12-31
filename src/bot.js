@@ -1,5 +1,6 @@
 'use strict';
 
+const os = require('node:os');
 const {
   Client,
   ComponentType,
@@ -299,7 +300,7 @@ function startIdleScheduler(client, store) {
 
 function attachHandlers(client, store) {
   client.once(Events.ClientReady, async (readyClient) => {
-    logger.info(`Logged in as ${readyClient.user.tag} (${readyClient.user.id}).`);
+    logger.info(`Logged in as ${readyClient.user.tag} (${readyClient.user.id}, pid ${process.pid}).`);
 
     try {
       const commands = buildCommandsData();
@@ -326,7 +327,7 @@ function attachHandlers(client, store) {
         // Another process using the same bot token already answered this
         // interaction (common when a host leaves an old instance running).
         logger.warn(
-          `Interaction ${interactionId ?? ''} was already acknowledged elsewhere (code ${err.code}); check for a duplicate bot instance.`,
+          `Interaction ${interactionId ?? ''} was already acknowledged elsewhere (code ${err.code}, pid ${process.pid}); check for a duplicate bot instance.`,
         );
         return;
       }
@@ -359,6 +360,14 @@ function attachHandlers(client, store) {
     }
   });
 
+  client.on(Events.ShardDisconnect, (event, shardId) => {
+    logger.warn(
+      `Gateway connection closed (shard ${shardId}, code ${event.code ?? 'unknown'}${event.reason ? `: ${event.reason}` : ''}, pid ${process.pid}).`,
+    );
+  });
+  client.on(Events.ShardReconnecting, (shardId) => {
+    logger.warn(`Gateway reconnecting (shard ${shardId}, pid ${process.pid}).`);
+  });
   client.on(Events.Error, (err) => logger.error('Discord client error:', err));
   client.on(Events.Warn, (message) => logger.warn('Discord client warning:', message));
 }
@@ -372,6 +381,7 @@ async function start() {
     return;
   }
 
+  logger.info(`Starting bot process (pid ${process.pid}, host ${os.hostname()}, node ${process.version}).`);
   const store = new TicketStore(runtimeConfig.dataFile);
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
