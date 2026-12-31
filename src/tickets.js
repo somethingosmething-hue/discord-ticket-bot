@@ -173,6 +173,14 @@ function getCategory(key) {
   return CATEGORY_MAP.get(key) ?? null;
 }
 
+// All role names offered in the Role Support ticket modal's checkbox groups,
+// across Affiliations, Visits, Industry & Recognition, and Community & Private.
+function roleSupportRoleNames() {
+  const rolesCategory = CATEGORIES.find((category) => category.key === 'roles');
+  if (!rolesCategory) return [];
+  return rolesCategory.fields.flatMap((field) => field.options);
+}
+
 function isRequired(field) {
   if (typeof field.required === 'boolean') return field.required;
   return !/optional/i.test(field.title ?? '');
@@ -547,6 +555,7 @@ module.exports = {
   CATEGORIES,
   ANSWER_BUDGET,
   getCategory,
+  roleSupportRoleNames,
   isRequired,
   resolvePlaceholder,
   buildTicketModal,

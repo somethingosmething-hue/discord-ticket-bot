@@ -5,6 +5,7 @@ A Discord support-ticket bot using **Components V2** (`flags: 32768`): a four-ca
 ## Features
 
 - **Panel command**: `/sendpanel` posts the Support Center panel with a select menu for **General Support**, **Role Support**, **Reports**, and **Appeals**.
+- **Role creation**: `/crs` creates every role listed in the Role Support ticket modal (Affiliations, Visits, Industry & Recognition, Community & Private) as real server roles, skipping any that already exist, then lists created and existing roles.
 - **Modals**:
   - General Support: issue description (required, with the subheading "Please include all possible details for full assistance.") + associated usernames (optional).
   - Role Support: static proof notice + four optional checkbox groups covering Roblox Affiliations, Roblox Visits, Industry & Recognition, and Community & Private roles.
@@ -44,7 +45,7 @@ cp .env.example .env
 npm start
 ```
 
-On first startup the bot registers `/sendpanel`, `/claim`, and `/close` as guild commands in `GUILD_ID`.
+On first startup the bot registers `/sendpanel`, `/claim`, `/close`, and `/crs` as guild commands in `GUILD_ID`.
 
 ## Discord setup checklist
 
@@ -79,6 +80,7 @@ On first startup the bot registers `/sendpanel`, `/claim`, and `/close` as guild
 
 | Command | Where | Behavior |
 | --- | --- | --- |
+| `/crs` | Any text channel | Creates the Role Support roles listed in the ticket panel, skipping any that already exist, and lists the results. Staff only. |
 | `/sendpanel` | Any text channel | Posts the Components V2 ticket panel. Staff only (staff role or Manage Server/Administrator). |
 | `/claim` | Inside an unclaimed ticket | Claims the ticket for the invoking staff member and updates the ticket message. |
 | `/close` | Inside an open ticket | Opens the outcome modal; submitting closes the ticket. |

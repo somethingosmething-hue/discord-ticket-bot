@@ -18,7 +18,12 @@ function buildCommandsData() {
     .setDescription('Close this ticket.')
     .setContexts(InteractionContextType.Guild);
 
-  return [sendpanel.toJSON(), claim.toJSON(), close.toJSON()];
+  const crs = new SlashCommandBuilder()
+    .setName('crs')
+    .setDescription('Create the Role Support roles listed in the ticket panel.')
+    .setContexts(InteractionContextType.Guild);
+
+  return [sendpanel.toJSON(), claim.toJSON(), close.toJSON(), crs.toJSON()];
 }
 
 module.exports = { buildCommandsData };

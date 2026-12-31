@@ -473,6 +473,94 @@ test('deleting a ticket channel removes its stored ticket data', () => {
   assert.ok(reloaded.getTicket('kept-channel'));
 });
 
+test('/crs creates all Role Support roles and lists them', async () => {
+  const guild = makeGuild();
+  const created = [];
+  const cache = new Map();
+  cache.find = (fn) => {
+    for (const [, v] of cache) if (fn(v)) return v;
+    return undefined;
+  };
+  guild.roles = {
+    cache,
+    async create(options) {
+      const role = { id: `role-${created.length + 1}`, name: options.name };
+      created.push(role);
+      cache.set(role.id, role);
+      return role;
+    },
+  };
+
+  const staff = baseInteraction({
+    guild,
+    commandName: 'crs',
+    isChatInputCommand: () => true,
+  });
+  await routeInteraction(staff, {});
+
+  const expected = tickets.roleSupportRoleNames();
+  assert.equal(created.length, expected.length);
+  assert.equal(
+    created.map((r) => r.name).sort().join(','),
+    expected.sort().join(','),
+  );
+  assert.match(staff.replies[0].content, /Created/);
+  assert.ok(!staff.replies[0].content.includes('Already existed'));
+
+  // Running again should report all roles as already existing.
+  const createdAgain = [];
+  const cacheAgain = new Map(cache);
+  cacheAgain.find = (fn) => {
+    for (const [, v] of cacheAgain) if (fn(v)) return v;
+    return undefined;
+  };
+  guild.roles = {
+    cache: cacheAgain,
+    async create(options) {
+      const role = { id: `role-${createdAgain.length + 1}`, name: options.name };
+      createdAgain.push(role);
+      cacheAgain.set(role.id, role);
+      return role;
+    },
+  };
+  const again = baseInteraction({
+    guild,
+    commandName: 'crs',
+    isChatInputCommand: () => true,
+  });
+  await routeInteraction(again, {});
+  assert.equal(createdAgain.length, 0);
+  assert.match(again.replies[0].content, /Already existed/);
+  assert.ok(!again.replies[0].content.includes('Created'));
+});
+
+test('/crs rejects non-staff members', async () => {
+  const guild = makeGuild();
+  const created = [];
+  const cache = new Map();
+  cache.find = (fn) => {
+    for (const [, v] of cache) if (fn(v)) return v;
+    return undefined;
+  };
+  guild.roles = {
+    cache,
+    async create(options) {
+      created.push(options.name);
+      return { id: 'role-1', name: options.name };
+    },
+  };
+
+  const regular = baseInteraction({
+    guild,
+    member: { roles: { cache: new Set(['everyone-role']) } },
+    commandName: 'crs',
+    isChatInputCommand: () => true,
+  });
+  await routeInteraction(regular, {});
+  assert.match(regular.replies[0].content, /Only staff members/);
+  assert.equal(created.length, 0);
+});
+
 test('/sendpanel requires staff and sends a Components V2 panel with stored mappings', async () => {
   const store = tempStore();
   const guild = makeGuild();

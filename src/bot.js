@@ -24,6 +24,7 @@ const {
   extractAnswers,
   extractOutcome,
   formatQuestionAnswers,
+  roleSupportRoleNames,
 } = require('./tickets');
 const {
   openTicket,
@@ -242,8 +243,49 @@ async function handleCloseModalSubmit(interaction, store) {
   }
 }
 
-async function routeInteraction(interaction, store) {
-  if (!interaction.guildId || interaction.guildId !== config.guildId) {
+async function handleCreateRoles(interaction) {
+  if (!isStaffMember(interaction)) {
+    return safeReply(interaction, 'Only staff members can create roles.');
+  }
+
+  const guild = interaction.guild;
+  if (!guild) return safeReply(interaction, 'This command only works in a server.');
+
+  const roleNames = roleSupportRoleNames();
+  const created = [];
+  const existing = [];
+  const failed = [];
+
+  for (const name of roleNames) {
+    try {
+      const role = guild.roles.cache.find((r) => r.name === name);
+      if (role) {
+        existing.push(role);
+      } else {
+        const createdRole = await guild.roles.create({ name });
+        created.push(createdRole);
+      }
+    } catch (err) {
+      failed.push({ name, message: err.message });
+    }
+  }
+
+  const lines = [];
+  if (created.length) {
+    lines.push(`Created ${created.length} role(s): ${created.map((r) => `<@&${r.id}>`).join(', ')}`);
+  }
+  if (existing.length) {
+    lines.push(`Already existed: ${existing.map((r) => `<@&${r.id}>`).join(', ')}`);
+  }
+  if (failed.length) {
+    lines.push(`Failed: ${failed.map((f) => `${f.name} (${f.message})`).join(', ')}`);
+  }
+
+  const content = lines.length ? lines.join('\n') : 'No roles to create.';
+  return safeReply(interaction, content);
+}
+
+async function routeInteraction(interaction, store) {  if (!interaction.guildId || interaction.guildId !== config.guildId) {
     if (
       interaction.isChatInputCommand() &&
       ['sendpanel', 'claim', 'close'].includes(interaction.commandName)
@@ -257,6 +299,7 @@ async function routeInteraction(interaction, store) {
     if (interaction.commandName === 'sendpanel') return handleSendPanel(interaction, store);
     if (interaction.commandName === 'claim') return handleClaimCommand(interaction, store);
     if (interaction.commandName === 'close') return handleCloseCommand(interaction, store);
+    if (interaction.commandName === 'crs') return handleCreateRoles(interaction);
     return undefined;
   }
 
