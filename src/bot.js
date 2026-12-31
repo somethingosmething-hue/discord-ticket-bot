@@ -12,6 +12,7 @@ const {
 const config = require('./config');
 const ids = require('./ids');
 const logger = require('./logger');
+const { acquireInstanceLock, lockPathFor } = require('./instanceLock');
 const { TicketStore } = require('./store');
 const { buildCommandsData } = require('./commands');
 const {
@@ -382,6 +383,21 @@ async function start() {
   }
 
   logger.info(`Starting bot process (pid ${process.pid}, host ${os.hostname()}, node ${process.version}).`);
+
+  let instanceLock;
+  try {
+    instanceLock = acquireInstanceLock(runtimeConfig.dataFile);
+  } catch (err) {
+    if (err.code === 'BOT_ALREADY_RUNNING') {
+      logger.error(err.message);
+      logger.error('Refusing to connect to Discord. Stop the other bot process and restart.');
+      process.exitCode = 1;
+      return;
+    }
+    throw err;
+  }
+  logger.info(`Acquired instance lock ${lockPathFor(runtimeConfig.dataFile)} (pid ${process.pid}).`);
+
   const store = new TicketStore(runtimeConfig.dataFile);
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
@@ -400,6 +416,7 @@ async function start() {
     } catch (err) {
       logger.warn(`Error while closing Discord client: ${err.message}`);
     }
+    instanceLock.release();
     process.exit(0);
   };
   process.once('SIGINT', () => {
@@ -409,7 +426,12 @@ async function start() {
     shutdown('SIGTERM');
   });
 
-  await client.login(runtimeConfig.token);
+  try {
+    await client.login(runtimeConfig.token);
+  } catch (err) {
+    instanceLock.release();
+    throw err;
+  }
 }
 
 module.exports = {

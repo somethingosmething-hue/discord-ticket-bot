@@ -17,6 +17,7 @@ A Discord support-ticket bot using **Components V2** (`flags: 32768`): a four-ca
 - **72-hour auto-close**: a background scheduler runs every minute and closes any ticket with no non-bot activity for 72 hours. It posts `Ticket closed automatically.` with the inactivity reason, disables the buttons, and applies the same closed permissions. `lastActivityAt` is persisted to disk, so restarts do not reset the timer.
 - **Randomized IDs**: panel select menu IDs, option values, claim/close button IDs, modal IDs, and field IDs are randomly generated. The panel's option-value-to-category mapping is persisted, and panel option values also carry a self-describing category token, so a panel keeps opening the right modal even if the host redeploys and wipes `data/store.json`. Older `select_*` panels still resolve through the stored mapping; re-run `/sendpanel` once after updating to replace panels whose stored mapping was already lost.
 - **Persistence**: atomic JSON store at `data/store.json` (counters, tickets, panel mappings). Corrupt files are backed up automatically. When a ticket channel is deleted, its stored ticket record is removed immediately; missing channels found by the idle sweep are cleaned up too.
+- **Single instance**: a heartbeat lock at `data/bot.lock` stops a second bot process on the same host from connecting with the same token. A second process exits immediately with `Another bot instance is already running (pid ..., host ...)` instead of racing for Discord interactions.
 
 ## Configuration
 
@@ -71,7 +72,8 @@ On first startup the bot registers `/sendpanel`, `/claim`, and `/close` as guild
    - Start / main file: `npm start` or `node index.js`
 4. Add the environment variable `DISCORD_TOKEN` with the bot token (and optionally the overrides above).
 5. Start the server. Watch the console for `Logged in as ...` and `Registered 3 slash commands in guild ...`.
-6. Do not delete `data/store.json` between restarts — it keeps ticket counters, panel mappings, open/closed ticket records, and the 72-hour activity timestamps.
+6. Do not delete `data/store.json` between restarts — it keeps ticket counters, panel mappings, open/closed ticket records, and the 72-hour activity timestamps. Keep `data/` writable so the single-instance lock (`data/bot.lock`) can be created.
+7. If logs show `was already acknowledged elsewhere` or repeated gateway disconnects, more than one process is using the token. Stop every running process for the server, confirm startup logs contain exactly one `Acquired instance lock` + `Logged in as` block for one pid, then start it again. The lock prevents a second new-code process from connecting; a pre-lock zombie process must be stopped from the host panel.
 
 ## Commands
 
