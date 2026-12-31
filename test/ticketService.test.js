@@ -297,6 +297,29 @@ test('idle scheduler closes tickets older than 72h and leaves fresh ones alone',
   assert.equal(reloaded.getTicket(fresh.channel.id).closed, false);
 });
 
+test('a missing ticket channel has its stored data removed by the idle sweep', async () => {
+  const store = tempStore();
+  const guild = makeGuild();
+  const { ticket, channel } = await service.openTicket({
+    client,
+    guild,
+    opener: { id: 'opener-1', username: 'olivia' },
+    categoryKey: 'support',
+    questionText: 'Q',
+    store,
+  });
+  const now = Date.now();
+  store.updateTicket(channel.id, { lastActivityAt: now - config.idleCloseMs - 1 });
+  guild.channels.created.delete(channel.id);
+
+  client.guilds.cache.set(config.guildId, guild);
+  const closed = await service.processIdleTickets(client, store, now);
+  assert.equal(closed, 0);
+  assert.equal(store.getTicket(channel.id), null);
+  const reloaded = new TicketStore(store.filePath);
+  assert.equal(reloaded.getTicket(channel.id), null);
+});
+
 test('activity timestamp written between restarts resets the 72h countdown', async () => {
   const store = tempStore();
   const guild = makeGuild();

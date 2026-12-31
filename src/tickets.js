@@ -20,6 +20,7 @@ const CATEGORIES = [
         kind: 'text',
         key: 'issue',
         title: 'Please describe what you need support with.',
+        subtitle: 'Please include all possible details for full assistance.',
         style: 'long',
         placeholder: 'Ducky has gone missing...',
       },
@@ -49,6 +50,7 @@ const CATEGORIES = [
         key: 'affiliations',
         title: 'Desired roles under Roblox Affiliations:',
         subtitle: 'Select the ones you want to claim.',
+        required: false,
         options: [
           'Roblox Employee',
           'Roblox Events',
@@ -63,6 +65,7 @@ const CATEGORIES = [
         key: 'visits',
         title: 'Desired roles under Roblox Visits:',
         subtitle: 'Select the ones you want to claim.',
+        required: false,
         options: ['Influential', 'Prominent', 'Distinguished', 'Vetted'],
       },
       {
@@ -70,6 +73,7 @@ const CATEGORIES = [
         key: 'industry',
         title: 'Desired roles under Industry & Recognition:',
         subtitle: 'Select the ones you want to claim.',
+        required: false,
         options: ['UEFN Creator', 'Lawyer', 'Music Industry', 'Discord Team'],
       },
       {
@@ -77,6 +81,7 @@ const CATEGORIES = [
         key: 'community',
         title: 'Desired roles under Community & Private:',
         subtitle: 'Select the ones you want to claim.',
+        required: false,
         options: ['2M+ Networks', '1M+ Networks', '500K+ Networks', 'BEYOND', 'Acclaimed'],
       },
     ],
@@ -121,7 +126,7 @@ const CATEGORIES = [
         key: 'report_other',
         title: 'If you are reporting something else:',
         subtitle: 'Include what it is and any details.',
-        placeholder: "I'm too tuff for this server...",
+        placeholder: "!I'm too cool for this server...",
         style: 'long',
         required: false,
       },

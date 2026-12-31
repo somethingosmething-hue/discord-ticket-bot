@@ -67,6 +67,7 @@ test('general support modal fields and required flags', () => {
   assert.equal(modal.title, 'General Support');
   assert.equal(modal.components.length, 2);
   assert.equal(modal.components[0].label, 'Please describe what you need support with.');
+  assert.equal(modal.components[0].description, 'Please include all possible details for full assistance.');
   assert.equal(modal.components[0].component.style, 2);
   assert.equal(modal.components[0].component.placeholder, 'Ducky has gone missing...');
   assert.equal(modal.components[0].component.required, true);
@@ -96,6 +97,8 @@ test('role support modal has static notice and four checkbox groups', () => {
     assert.equal(group.type, 18);
     assert.equal(group.description, 'Select the ones you want to claim.');
     assert.equal(group.component.type, 22);
+    assert.equal(group.component.required, false);
+    assert.equal(group.component.min_values, 0);
     assert.ok(group.component.options.length <= 10);
   }
   assert.deepEqual(
@@ -132,7 +135,8 @@ test('reports modal uses a select and optional long-answer fields', () => {
   assert.equal(modal.components[1].description, 'Include username, platform, and what they did.');
   assert.equal(modal.components[2].description, 'Include name, invite link, and what they did.');
   assert.equal(modal.components[3].description, 'Include what it is and any details.');
-  assert.equal(modal.components[3].component.placeholder, "I'm too tuff for this server...");
+  assert.equal(modal.components[3].component.value, "I'm too cool for this server...");
+  assert.equal(modal.components[3].component.placeholder, undefined);
   assert.equal(category.fields[0].title, 'Are you reporting a user, community/guild, or other?');
 });
 

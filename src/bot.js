@@ -321,6 +321,16 @@ function attachHandlers(client, store) {
     }
   });
 
+  client.on(Events.ChannelDelete, (channel) => {
+    try {
+      if (store.removeTicket(channel.id)) {
+        logger.info(`Removed stored ticket data for deleted channel ${channel.id}.`);
+      }
+    } catch (err) {
+      logger.warn(`Failed to remove ticket data for deleted channel ${channel.id}: ${err.message}`);
+    }
+  });
+
   client.on(Events.Error, (err) => logger.error('Discord client error:', err));
   client.on(Events.Warn, (message) => logger.warn('Discord client warning:', message));
 }

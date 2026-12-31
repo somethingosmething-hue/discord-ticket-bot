@@ -6,9 +6,9 @@ A Discord support-ticket bot using **Components V2** (`flags: 32768`): a four-ca
 
 - **Panel command**: `/sendpanel` posts the Support Center panel with a select menu for **General Support**, **Role Support**, **Reports**, and **Appeals**.
 - **Modals**:
-  - General Support: issue description (required) + associated usernames (optional).
-  - Role Support: static proof notice + four checkbox groups covering Roblox Affiliations, Roblox Visits, Industry & Recognition, and Community & Private roles.
-  - Reports: report-type dropdown + three optional long-answer fields (user, community, other).
+  - General Support: issue description (required, with the subheading "Please include all possible details for full assistance.") + associated usernames (optional).
+  - Role Support: static proof notice + four optional checkbox groups covering Roblox Affiliations, Roblox Visits, Industry & Recognition, and Community & Private roles.
+  - Reports: report-type dropdown + three optional long-answer fields (user, community, other); the "something else" field is prefilled with `I'm too cool for this server...`.
   - Appeals: punishment, why it was received, why it should be revoked (all required).
 - **Ticket channels**: created in the `TICKETS` category, named `<category>-<number>` using persistent per-category counters (`reports-3`, `reports-24`, `appeals-12`, ...). Opening a ticket replies ephemerally with `Your ticket is ready: #channel`.
 - **Ticket message**: pings the opener and staff role, shows a category header, success notice, and a **Ticket Questions** container with the submitted answers. Empty or optional blank answers render as `N/A`.
@@ -16,7 +16,7 @@ A Discord support-ticket bot using **Components V2** (`flags: 32768`): a four-ca
 - **Closing**: click **Close ticket** or run `/close`, fill in the outcome modal, and the bot posts the closure notice, disables the ticket buttons, and locks the channel so the opener can read but no longer send messages while staff can still talk.
 - **72-hour auto-close**: a background scheduler runs every minute and closes any ticket with no non-bot activity for 72 hours. It posts `Ticket closed automatically.` with the inactivity reason, disables the buttons, and applies the same closed permissions. `lastActivityAt` is persisted to disk, so restarts do not reset the timer.
 - **Randomized IDs**: panel select menu IDs, option values, claim/close button IDs, modal IDs, and field IDs are randomly generated. The panel's option-value-to-category mapping is persisted, so old panels keep working across restarts.
-- **Persistence**: atomic JSON store at `data/store.json` (counters, tickets, panel mappings). Corrupt files are backed up automatically.
+- **Persistence**: atomic JSON store at `data/store.json` (counters, tickets, panel mappings). Corrupt files are backed up automatically. When a ticket channel is deleted, its stored ticket record is removed immediately; missing channels found by the idle sweep are cleaned up too.
 
 ## Configuration
 

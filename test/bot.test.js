@@ -5,11 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 const { Collection, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const config = require('../src/config');
 const ids = require('../src/ids');
 const { TicketStore } = require('../src/store');
-const { routeInteraction } = require('../src/bot');
+const { routeInteraction, attachHandlers } = require('../src/bot');
 
 function tempStore() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-bot-'));
@@ -352,6 +353,38 @@ test('/claim rejects a non-staff member and /close rejects a non-ticket channel'
   });
   await routeInteraction(notTicket, store);
   assert.equal(notTicket.replies[0].content, 'This channel is not a ticket.');
+});
+
+test('deleting a ticket channel removes its stored ticket data', () => {
+  const store = tempStore();
+  store.addTicket({
+    channelId: 'deleted-channel',
+    guildId: config.guildId,
+    category: 'reports',
+    number: 5,
+    openerId: 'opener-1',
+    closed: false,
+    lastActivityAt: Date.now(),
+  });
+  store.addTicket({
+    channelId: 'kept-channel',
+    guildId: config.guildId,
+    category: 'reports',
+    number: 6,
+    openerId: 'opener-2',
+    closed: false,
+    lastActivityAt: Date.now(),
+  });
+
+  const client = new EventEmitter();
+  attachHandlers(client, store);
+  client.emit('channelDelete', { id: 'deleted-channel' });
+
+  assert.equal(store.getTicket('deleted-channel'), null);
+  assert.ok(store.getTicket('kept-channel'));
+  const reloaded = new TicketStore(store.filePath);
+  assert.equal(reloaded.getTicket('deleted-channel'), null);
+  assert.ok(reloaded.getTicket('kept-channel'));
 });
 
 test('/sendpanel requires staff and sends a Components V2 panel with stored mappings', async () => {

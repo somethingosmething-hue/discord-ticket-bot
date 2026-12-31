@@ -248,7 +248,10 @@ async function processIdleTickets(client, store, now = Date.now()) {
         auto: true,
         store,
       });
-      if (result.ok) {
+      if (result.ok && result.channelMissing) {
+        store.removeTicket(ticket.channelId);
+        logger.info(`Removed stored ticket data for missing channel ${ticket.channelId}.`);
+      } else if (result.ok) {
         closedCount += 1;
         logger.info(
           `Auto-closed ticket ${ticket.channelId} (${ticket.category}-${ticket.number}) after 72h of inactivity.`,

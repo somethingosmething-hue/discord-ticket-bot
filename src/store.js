@@ -84,6 +84,13 @@ class TicketStore {
     return ticket;
   }
 
+  removeTicket(channelId) {
+    if (!this.data.tickets[channelId]) return false;
+    delete this.data.tickets[channelId];
+    this.save();
+    return true;
+  }
+
   findOpenTickets() {
     return Object.values(this.data.tickets).filter((ticket) => ticket && !ticket.closed);
   }

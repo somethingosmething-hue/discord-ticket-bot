@@ -59,6 +59,17 @@ test('tickets can be added, updated and filtered by open state', () => {
   assert.equal(reloaded.getTicket('c2').lastActivityAt, 200);
 });
 
+test('removing a ticket deletes its record and persists the deletion', () => {
+  const file = tempFile();
+  const store = new TicketStore(file);
+  store.addTicket({ channelId: 'gone', category: 'reports', closed: false });
+  assert.equal(store.removeTicket('gone'), true);
+  assert.equal(store.removeTicket('gone'), false);
+  assert.equal(store.getTicket('gone'), null);
+  const reloaded = new TicketStore(file);
+  assert.equal(reloaded.getTicket('gone'), null);
+});
+
 test('closed tickets past retention are pruned', () => {
   const file = tempFile();
   const store = new TicketStore(file);
