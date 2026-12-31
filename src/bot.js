@@ -1,0 +1,373 @@
+'use strict';
+
+const {
+  Client,
+  ComponentType,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  PermissionFlagsBits,
+} = require('discord.js');
+const config = require('./config');
+const ids = require('./ids');
+const logger = require('./logger');
+const { TicketStore } = require('./store');
+const { buildCommandsData } = require('./commands');
+const {
+  getCategory,
+  buildTicketModal,
+  buildCloseModal,
+  buildPanel,
+  buildTicketPayload,
+  extractAnswers,
+  extractOutcome,
+  formatQuestionAnswers,
+} = require('./tickets');
+const {
+  openTicket,
+  applyClaim,
+  closeTicket,
+  processIdleTickets,
+} = require('./ticketService');
+
+function isStaffMember(interaction) {
+  if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
+  const roles = interaction.member?.roles;
+  if (!roles) return false;
+  if (Array.isArray(roles)) return roles.includes(config.staffRoleId);
+  if (roles.cache) return roles.cache.has(config.staffRoleId);
+  return false;
+}
+
+async function safeReply(interaction, content) {
+  if (!interaction || interaction.isAutocomplete?.()) return;
+  try {
+    if (interaction.deferred && !interaction.replied) {
+      await interaction.editReply({ content });
+    } else if (interaction.replied) {
+      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+    } else {
+      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    }
+  } catch (err) {
+    logger.warn(`Failed to send interaction response: ${err.message}`);
+  }
+}
+
+function claimFailureMessage(result) {
+  if (result.reason === 'claimed') {
+    return `This ticket has already been claimed by <@${result.claimedBy}>.`;
+  }
+  return 'This ticket is already closed.';
+}
+
+function staffAndOpenError(interaction, ticket, action) {
+  if (!isStaffMember(interaction)) return `Only staff members can ${action} tickets.`;
+  if (ticket.closed) return 'This ticket is already closed.';
+  return null;
+}
+
+async function handleSendPanel(interaction, store) {
+  if (!isStaffMember(interaction) && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+    return safeReply(interaction, 'Only staff members can use this command.');
+  }
+
+  const channel = interaction.channel;
+  if (
+    !channel ||
+    typeof channel.send !== 'function' ||
+    (typeof channel.isSendable === 'function' && !channel.isSendable())
+  ) {
+    return safeReply(interaction, 'The ticket panel can only be sent in a text channel.');
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const panel = buildPanel();
+  store.registerPanel(panel.selectCustomId, panel.optionValues);
+
+  try {
+    await channel.send(panel.payload);
+  } catch (err) {
+    store.unregisterPanel(panel.selectCustomId);
+    throw err;
+  }
+
+  return interaction.editReply({ content: 'Ticket panel sent.' });
+}
+
+async function handlePanelSelect(interaction, store) {
+  const categoryKey = store.resolvePanelOption(interaction.customId, interaction.values[0]);
+  const category = categoryKey ? getCategory(categoryKey) : null;
+  if (!category) {
+    return safeReply(
+      interaction,
+      'This ticket panel is outdated. Ask a staff member to send a new one with `/sendpanel`.',
+    );
+  }
+  return interaction.showModal(buildTicketModal(category));
+}
+
+async function handleTicketModalSubmit(interaction, store) {
+  const categoryKey = ids.parseTicketModalCustomId(interaction.customId);
+  const category = categoryKey ? getCategory(categoryKey) : null;
+  if (!category) {
+    return safeReply(interaction, 'This ticket form is no longer valid. Please try again.');
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const answers = extractAnswers(category, interaction.fields.fields);
+  const questionText = formatQuestionAnswers(answers);
+
+  try {
+    const { channel } = await openTicket({
+      client: interaction.client,
+      guild: interaction.guild,
+      opener: interaction.user,
+      categoryKey: category.key,
+      questionText,
+      store,
+    });
+    await interaction.editReply({ content: `Your ticket is ready: <#${channel.id}>` });
+  } catch (err) {
+    logger.error('Failed to open ticket:', err);
+    await interaction.editReply({
+      content: 'Something went wrong while creating your ticket. Please try again.',
+    });
+  }
+}
+
+async function handleClaimCommand(interaction, store) {
+  const ticket = store.getTicket(interaction.channelId);
+  if (!ticket) return safeReply(interaction, 'This channel is not a ticket.');
+
+  const error = staffAndOpenError(interaction, ticket, 'claim');
+  if (error) return safeReply(interaction, error);
+
+  const result = applyClaim(ticket, interaction.user.id, store);
+  if (!result.ok) return safeReply(interaction, claimFailureMessage(result));
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  try {
+    const message = await interaction.channel.messages.fetch(result.ticket.messageId);
+    await message.edit(buildTicketPayload(result.ticket));
+  } catch (err) {
+    logger.warn(`Could not update ticket message in channel ${ticket.channelId}: ${err.message}`);
+  }
+
+  return interaction.editReply({ content: 'You have claimed this ticket.' });
+}
+
+async function handleClaimButton(interaction, store) {
+  const ticket = store.getTicket(interaction.channelId);
+  if (!ticket) return safeReply(interaction, 'This ticket could not be found.');
+
+  const error = staffAndOpenError(interaction, ticket, 'claim');
+  if (error) return safeReply(interaction, error);
+
+  const result = applyClaim(ticket, interaction.user.id, store);
+  if (!result.ok) return safeReply(interaction, claimFailureMessage(result));
+
+  return interaction.update(buildTicketPayload(result.ticket));
+}
+
+async function handleCloseCommand(interaction, store) {
+  const ticket = store.getTicket(interaction.channelId);
+  if (!ticket) return safeReply(interaction, 'This channel is not a ticket.');
+
+  const error = staffAndOpenError(interaction, ticket, 'close');
+  if (error) return safeReply(interaction, error);
+
+  return interaction.showModal(buildCloseModal());
+}
+
+async function handleCloseButton(interaction, store) {
+  const ticket = store.getTicket(interaction.channelId);
+  if (!ticket) return safeReply(interaction, 'This ticket could not be found.');
+
+  const error = staffAndOpenError(interaction, ticket, 'close');
+  if (error) return safeReply(interaction, error);
+
+  return interaction.showModal(buildCloseModal());
+}
+
+async function handleCloseModalSubmit(interaction, store) {
+  const ticket = store.getTicket(interaction.channelId);
+  if (!ticket) return safeReply(interaction, 'This ticket could not be found.');
+
+  const error = staffAndOpenError(interaction, ticket, 'close');
+  if (error) return safeReply(interaction, error);
+
+  const reason = extractOutcome(interaction);
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const result = await closeTicket({
+      guild: interaction.guild,
+      ticket,
+      closerId: interaction.user.id,
+      reason,
+      auto: false,
+      store,
+    });
+
+    if (!result.ok) {
+      await interaction.editReply({ content: 'This ticket is already closed.' });
+      return;
+    }
+    if (result.noticeFailed) {
+      await interaction.editReply({
+        content: 'Ticket closed, but I could not post the closure notice. Please check my permissions.',
+      });
+      return;
+    }
+    await interaction.editReply({ content: 'Ticket closed.' });
+  } catch (err) {
+    logger.error('Failed to close ticket:', err);
+    await interaction.editReply({
+      content: 'Something went wrong while closing this ticket.',
+    });
+  }
+}
+
+async function routeInteraction(interaction, store) {
+  if (!interaction.guildId || interaction.guildId !== config.guildId) {
+    if (
+      interaction.isChatInputCommand() &&
+      ['sendpanel', 'claim', 'close'].includes(interaction.commandName)
+    ) {
+      await safeReply(interaction, 'This bot only works in its configured server.');
+    }
+    return;
+  }
+
+  if (interaction.isChatInputCommand()) {
+    if (interaction.commandName === 'sendpanel') return handleSendPanel(interaction, store);
+    if (interaction.commandName === 'claim') return handleClaimCommand(interaction, store);
+    if (interaction.commandName === 'close') return handleCloseCommand(interaction, store);
+    return undefined;
+  }
+
+  if (interaction.isStringSelectMenu()) {
+    if (store.hasPanel(interaction.customId) || interaction.customId.startsWith('select_')) {
+      return handlePanelSelect(interaction, store);
+    }
+    return undefined;
+  }
+
+  if (interaction.isButton()) {
+    if (interaction.customId.startsWith('tk:claim:')) return handleClaimButton(interaction, store);
+    if (interaction.customId.startsWith('tk:close:')) return handleCloseButton(interaction, store);
+    return undefined;
+  }
+
+  if (interaction.isModalSubmit()) {
+    if (interaction.customId.startsWith('tk:modal:')) {
+      return handleTicketModalSubmit(interaction, store);
+    }
+    if (interaction.customId.startsWith('tk:closemodal:')) {
+      return handleCloseModalSubmit(interaction, store);
+    }
+    return undefined;
+  }
+
+  return undefined;
+}
+
+function startIdleScheduler(client, store) {
+  const run = () => {
+    processIdleTickets(client, store).catch((err) => {
+      logger.error('Idle ticket check failed:', err);
+    });
+  };
+  run();
+  return setInterval(run, config.idleCheckIntervalMs);
+}
+
+function attachHandlers(client, store) {
+  client.once(Events.ClientReady, async (readyClient) => {
+    logger.info(`Logged in as ${readyClient.user.tag} (${readyClient.user.id}).`);
+
+    try {
+      const commands = buildCommandsData();
+      await readyClient.application.commands.set(commands, config.guildId);
+      logger.info(`Registered ${commands.length} slash commands in guild ${config.guildId}.`);
+    } catch (err) {
+      logger.error('Failed to register slash commands:', err);
+    }
+
+    const scheduler = startIdleScheduler(readyClient, store);
+    client.__idleScheduler = scheduler;
+  });
+
+  client.on(Events.InteractionCreate, async (interaction) => {
+    try {
+      await routeInteraction(interaction, store);
+    } catch (err) {
+      const context = interaction.customId ?? interaction.commandName ?? 'unknown';
+      logger.error(`Interaction handler failed (${context}):`, err);
+      await safeReply(interaction, 'Something went wrong. Please try again.');
+    }
+  });
+
+  client.on(Events.MessageCreate, (message) => {
+    try {
+      if (!message.guild || message.author?.bot || message.system) return;
+      const ticket = store.getTicket(message.channelId);
+      if (!ticket || ticket.closed) return;
+      store.updateTicket(ticket.channelId, { lastActivityAt: Date.now() });
+    } catch (err) {
+      logger.warn(`Failed to record ticket activity: ${err.message}`);
+    }
+  });
+
+  client.on(Events.Error, (err) => logger.error('Discord client error:', err));
+  client.on(Events.Warn, (message) => logger.warn('Discord client warning:', message));
+}
+
+async function start() {
+  // config.js calls dotenv.config() itself before reading process.env.
+  const runtimeConfig = config;
+  if (!runtimeConfig.token) {
+    logger.error('Missing bot token. Set DISCORD_TOKEN in .env (see .env.example).');
+    process.exitCode = 1;
+    return;
+  }
+
+  const store = new TicketStore(runtimeConfig.dataFile);
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
+  });
+
+  attachHandlers(client, store);
+
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info(`Received ${signal}, shutting down...`);
+    if (client.__idleScheduler) clearInterval(client.__idleScheduler);
+    try {
+      await client.destroy();
+    } catch (err) {
+      logger.warn(`Error while closing Discord client: ${err.message}`);
+    }
+    process.exit(0);
+  };
+  process.once('SIGINT', () => {
+    shutdown('SIGINT');
+  });
+  process.once('SIGTERM', () => {
+    shutdown('SIGTERM');
+  });
+
+  await client.login(runtimeConfig.token);
+}
+
+module.exports = {
+  attachHandlers,
+  routeInteraction,
+  start,
+  isStaffMember,
+  safeReply,
+};
